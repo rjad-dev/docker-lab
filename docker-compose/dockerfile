@@ -1,0 +1,44 @@
+# stage 1: build
+
+FROM node:26-alpine as builder
+
+WORKDIR /app
+
+# copy dependencies
+COPY package*.json ./
+
+# install dependencies
+RUN npm ci
+
+# copy application source
+COPY tsconfig.json ./
+COPY src ./src
+
+# build application
+RUN npm run build
+
+
+# stage 2: run
+FROM node:26-alpine as production
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+#copy dependencies
+COPY package*.json ./
+
+#install dependencies
+RUN npm ci --omit=dev && npm cache clean --force
+
+# copy compiled application from builder
+COPY --from=builder /app/dist ./dist
+
+# Environment variables
+ENV PORT=5000
+
+# Expose the port
+EXPOSE $PORT
+
+CMD ["node", "dist/index.js"]
+
